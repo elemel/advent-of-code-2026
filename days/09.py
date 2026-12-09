@@ -91,19 +91,29 @@ def trace_strand_end(board, start, first_dir):
 
 def eliminate_premature_loops(board):
     changed = False
-    total_cells = len(board)
 
     for pos, dirs in board.items():
         if len(dirs) <= 2:
             continue
 
-        for d in dirs:
+        for d in list(dirs):
+            if d not in dirs:
+                continue
+
             other_end, length = trace_strand_end(board, pos, d)
+
+            if length < 3 or length == len(board):
+                continue
+
             closing_dir = other_end[0] - pos[0], other_end[1] - pos[1]
 
-            if 3 <= length < total_cells and closing_dir in dirs:
-                disconnect(board, pos, closing_dir)
-                changed = True
+            if closing_dir not in dirs:
+                continue
+
+            disconnect(board, pos, closing_dir)
+            changed = True
+
+            if len(dirs) <= 2:
                 break
 
     return changed
