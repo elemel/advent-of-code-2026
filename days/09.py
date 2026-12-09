@@ -1,226 +1,138 @@
 from sys import stdin
 
-PRINT_TIMES_STR = """
-| takes 2 microseconds to print.
-- takes 3 microseconds to print.
-F takes 5 microseconds to print.
-7 takes 7 microseconds to print.
-L takes 11 microseconds to print.
-J takes 13 microseconds to print.
-"""
-
 PRINT_TIMES = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
-
-LEFT = -1, 0
-RIGHT = 1, 0
-UP = 0, -1
-DOWN = 0, 1
-
-CONNECTIONS = {
-    "|": (UP, DOWN),
-    "-": (LEFT, RIGHT),
-    "F": (RIGHT, DOWN),
-    "7": (LEFT, DOWN),
-    "L": (RIGHT, UP),
-    "J": (LEFT, UP),
+LEFT, RIGHT, UP, DOWN = (-1, 0), (1, 0), (0, -1), (0, 1)
+DIRS = (LEFT, RIGHT, UP, DOWN)
+SHAPES = {
+    "|": {UP, DOWN},
+    "-": {LEFT, RIGHT},
+    "F": {RIGHT, DOWN},
+    "7": {LEFT, DOWN},
+    "L": {RIGHT, UP},
+    "J": {LEFT, UP},
 }
 
 
-def reverse_direction(d):
-    dx, dy = d
-    return -dx, -dy
+def step(pos, d):
+    return pos[0] + d[0], pos[1] + d[1]
 
 
-def add_vectors(a, b):
-    ax, ay = a
-    bx, by = b
-    return ax + bx, ay + by
+def opp(d):
+    return -d[0], -d[1]
 
 
-def deduce_connection(tiles, a, d):
-    b = add_vectors(a, d)
-    neighbor = tiles.get(b, "#")
+def shape_for(dirs):
+    for shape, shape_dirs in SHAPES.items():
+        if dirs == shape_dirs:
+            return shape
 
-    if neighbor == ".":
-        return None
-
-    if neighbor == "#":
-        return False
-
-    return reverse_direction(d) in CONNECTIONS[neighbor]
+    raise ValueError(dirs)
 
 
-def deduce_shape(tiles, position):
-    tile = tiles[position]
+def build_board(lines):
+    raw = {(x, y): ch for y, line in enumerate(lines) for x, ch in enumerate(line) if ch != "#"}
+    board = {pos: (set(DIRS) if ch == "." else set(SHAPES[ch])) for pos, ch in raw.items()}
 
-    if tile != ".":
-        return tile
+    # Establish symmetry invariant: keep d only if neighbor exists and allows opp(d)
+    for pos, dirs in board.items():
+        for d in list(dirs):
+            nxt = step(pos, d)
 
-    shapes = []
+            if nxt not in board or opp(d) not in board[nxt]:
+                dirs.remove(d)
 
-    for shape, directions in CONNECTIONS.items():
-        can_connect = True
+        assert len(dirs) >= 2, f"Invalid initial cell at {pos}: {dirs}"
 
-        for direction in directions:
-            if deduce_connection(tiles, position, direction) == False:
-                can_connect = False
-
-        if can_connect:
-            shapes.append(shape)
-
-    if len(shapes) == 1:
-        return shapes[0]
-
-    shapes = []
-
-    for shape, directions in CONNECTIONS.items():
-        count = 0
-
-        for direction in directions:
-            if deduce_connection(tiles, position, direction) == True:
-                count += 1
-
-        if count == 2:
-            shapes.append(shape)
-
-    if len(shapes) == 1:
-        return shapes[0]
-
-    return tile
+    return board
 
 
-def can_fit_shape(tiles, position, shape):
-    shape_directions = CONNECTIONS[shape]
+def disconnect(board, pos, d):
+    nxt = step(pos, d)
+    assert d in board[pos] and opp(d) in board[nxt], f"Broken edge invariant between {pos} and {nxt}"
 
-    for direction in [LEFT, RIGHT, UP, DOWN]:
-        connection = deduce_connection(tiles, position, direction)
+    board[pos].remove(d)
+    board[nxt].remove(opp(d))
 
-        if connection == True and direction not in shape_directions:
-            return False
-
-        if connection == False and direction in shape_directions:
-            return False
-
-    return True
+    assert len(board[pos]) >= 2 and len(board[nxt]) >= 2, f"Over-constrained cell near {pos}"
 
 
-def deduce_shape_candidates(tiles, position):
-    tile = tiles[position]
-
-    if tile != ".":
-        return tile
-
-    return [shape for shape in CONNECTIONS if can_fit_shape(tiles, position, shape)]
-
-
-def deduce_shapes(tiles):
+def resolve_forced_tiles(board):
     changed = True
 
     while changed:
         changed = False
 
-        for position, tile in tiles.items():
-            new_tile = deduce_shape(tiles, position)
+        for pos, dirs in board.items():
+            if len(dirs) == 2:
+                continue
 
-            if new_tile != tile:
-                tiles[position] = new_tile
+            confirmed = {d for d in dirs if len(board[step(pos, d)]) == 2}
+
+            if len(confirmed) == 2:
+                for d in list(dirs - confirmed):
+                    disconnect(board, pos, d)
+
                 changed = True
 
 
-def get_print_time(tiles, position):
-    x, y = position
-    tile = tiles[position]
+def trace_strand_end(board, start, first_dir):
+    curr = step(start, first_dir)
+    prev_d = opp(first_dir)
+    length = 2
 
-    if tile not in PRINT_TIMES:
-        return 0
+    while len(board[curr]) == 2:
+        [next_d] = board[curr] - {prev_d}
+        curr = step(curr, next_d)
+        prev_d = opp(next_d)
+        length += 1
 
-    factor = 1 + y + x * 1000
-    return PRINT_TIMES[tile] * factor
-
-
-def get_total_print_time(tiles):
-    return sum(get_print_time(tiles, position) for position in tiles)
-
-
-def print_board(tiles):
-    min_x = min(x for x, y in tiles)
-    max_x = max(x for x, y in tiles)
-    min_y = min(y for x, y in tiles)
-    max_y = max(y for x, y in tiles)
-
-    for y in range(min_y, max_y + 1):
-        print("".join(tiles[x, y] for x in range(min_x, max_x + 1)))
+    return curr, length
 
 
-def walk(tiles, start_position, position, direction, visited):
-    if position == start_position:
-        print()
-        print("LOOP", len(tiles), len(visited))
-        print()
+def eliminate_premature_loops(board):
+    changed = False
+    total_cells = len(board)
 
-    if visited and position == start_position:
-        return len(visited) == len(tiles)
+    for pos, dirs in board.items():
+        if len(dirs) <= 2:
+            continue
 
-    if position in visited:
-        return False
+        confirmed = [d for d in dirs if len(board[step(pos, d)]) == 2]
 
-    visited.add(position)
-    tile = tiles[position]
+        if len(confirmed) != 1:
+            continue
 
-    # Turn
-    [new_direction] = set(CONNECTIONS[tile]) - {reverse_direction(direction)}
+        other_end, length = trace_strand_end(board, pos, confirmed[0])
 
-    new_position = add_vectors(position, new_direction)
-    new_tile = tiles[new_position]
+        if length < total_cells:
+            for d in list(dirs):
+                if step(pos, d) == other_end:
+                    disconnect(board, pos, d)
+                    changed = True
 
-    if new_tile == "#":
-        raise ValueError("#")
-
-    if new_tile in CONNECTIONS:
-        if walk(tiles, start_position, new_position, new_direction, visited):
-            return True
-        else:
-            visited.remove(position)
-            return False
-
-    if new_tile != ".":
-        raise ValueError(new_tile)
-
-    print(position, tiles[position], new_position, deduce_shape_candidates(tiles, new_position))
-
-    for new_tile in deduce_shape_candidates(tiles, new_position):
-        print(f"Trying {new_tile}")
-        tiles[new_position] = new_tile
-
-        if walk(tiles, start_position, new_position, new_direction, visited):
-            return True
-
-        tiles[new_position] = "."
-
-    visited.remove(position)
-    print(f"Failed at {position}")
-    print()
-    print_board(tiles)
-    print()
-    return False
+    return changed
 
 
-def start_walk(tiles):
-    start_positions = [position for position in tiles if tiles[position] in CONNECTIONS]
-    start_position = start_positions[0]
-    start_tile = tiles[start_position]
-    start_direction = reverse_direction(CONNECTIONS[start_tile][0])
-    return walk(tiles, start_position, start_position, start_direction, set())
+def print_time(board):
+    return sum(
+        PRINT_TIMES[shape_for(dirs)] * (1 + y + x * 1000)
+        for (x, y), dirs in board.items()
+        if len(dirs) == 2
+    )
 
 
-def main() -> None:
+def main():
     lines = [line.strip() for line in stdin if line.strip()]
-    tiles = {(x, y): tile for y, line in enumerate(lines) for x, tile in enumerate(line)}
-    deduce_shapes(tiles)
-    print(get_total_print_time(tiles))
-    print(start_walk(tiles))
-    # print_board(tiles)
-    print(get_total_print_time(tiles))
+    board = build_board(lines)
+
+    resolve_forced_tiles(board)
+    print(print_time(board))
+
+    while eliminate_premature_loops(board):
+        resolve_forced_tiles(board)
+
+    assert all(len(dirs) == 2 for dirs in board.values()), "Unresolved cells remain"
+    print(print_time(board))
 
 
 if __name__ == "__main__":
