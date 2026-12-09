@@ -97,18 +97,14 @@ def eliminate_premature_loops(board):
         if len(dirs) <= 2:
             continue
 
-        confirmed = [d for d in dirs if len(board[step(pos, d)]) == 2]
+        for d in dirs:
+            other_end, length = trace_strand_end(board, pos, d)
+            closing_dir = other_end[0] - pos[0], other_end[1] - pos[1]
 
-        if len(confirmed) != 1:
-            continue
-
-        other_end, length = trace_strand_end(board, pos, confirmed[0])
-
-        if length < total_cells:
-            for d in list(dirs):
-                if step(pos, d) == other_end:
-                    disconnect(board, pos, d)
-                    changed = True
+            if 3 <= length < total_cells and closing_dir in dirs:
+                disconnect(board, pos, closing_dir)
+                changed = True
+                break
 
     return changed
 
