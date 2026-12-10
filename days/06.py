@@ -3,6 +3,18 @@ import math
 from sys import stdin
 
 
+def vec_add(a, b):
+    return a[0] + b[0], a[1] + b[1]
+
+
+def vec_sub(a, b):
+    return a[0] - b[0], a[1] - b[1]
+
+
+def vec_neg(v):
+    return -v[0], -v[1]
+
+
 def parse_graph(lines):
     graph = defaultdict(set)
 
@@ -58,18 +70,18 @@ def reconstruct_grid(graph):
 
 def get_orientations(coords):
     transforms = [
-        lambda x, y: (x, y),
-        lambda x, y: (-y, x),
-        lambda x, y: (-x, -y),
-        lambda x, y: (y, -x),
-        lambda x, y: (-x, y),
-        lambda x, y: (x, -y),
-        lambda x, y: (y, x),
-        lambda x, y: (-y, -x),
+        lambda v: v,
+        lambda v: vec_neg((v[1], -v[0])),
+        vec_neg,
+        lambda v: (v[1], -v[0]),
+        lambda v: (-v[0], v[1]),
+        lambda v: vec_neg((-v[0], v[1])),
+        lambda v: (v[1], v[0]),
+        lambda v: vec_neg((v[1], v[0])),
     ]
 
     return [
-        {node: fn(x, y) for node, (x, y) in coords.items()}
+        {node: fn(pos) for node, pos in coords.items()}
         for fn in transforms
     ]
 
@@ -90,18 +102,15 @@ def find_light_coordinates(grid, anchors, target_id):
 
     anchor_ids = list(anchors.keys())
     ref_id = anchor_ids[0]
-    target_ref_x, target_ref_y = anchors[ref_id]
 
     for oriented in get_orientations(base_coords):
-        dx = target_ref_x - oriented[ref_id][0]
-        dy = target_ref_y - oriented[ref_id][1]
+        offset = vec_sub(anchors[ref_id], oriented[ref_id])
 
         if all(
-            (oriented[aid][0] + dx, oriented[aid][1] + dy) == anchors[aid]
+            vec_add(oriented[aid], offset) == anchors[aid]
             for aid in anchor_ids
         ):
-            tx, ty = oriented[target_id]
-            return tx + dx, ty + dy
+            return vec_add(oriented[target_id], offset)
 
     raise ValueError("No valid orientation found.")
 
