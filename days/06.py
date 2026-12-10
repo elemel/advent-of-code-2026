@@ -70,18 +70,18 @@ def reconstruct_grid(graph):
 
 def get_orientations(coords):
     transforms = [
-        lambda v: v,
-        lambda v: vec_neg((v[1], -v[0])),
-        vec_neg,
-        lambda v: (v[1], -v[0]),
-        lambda v: (-v[0], v[1]),
-        lambda v: vec_neg((-v[0], v[1])),
-        lambda v: (v[1], v[0]),
-        lambda v: vec_neg((v[1], v[0])),
+        lambda x, y: (x, y),
+        lambda x, y: (-y, x),
+        lambda x, y: (-x, -y),
+        lambda x, y: (y, -x),
+        lambda x, y: (-x, y),
+        lambda x, y: (x, -y),
+        lambda x, y: (y, x),
+        lambda x, y: (-y, -x),
     ]
 
     return [
-        {node: fn(pos) for node, pos in coords.items()}
+        {node: fn(x, y) for node, (x, y) in coords.items()}
         for fn in transforms
     ]
 
