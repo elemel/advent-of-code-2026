@@ -1,5 +1,5 @@
 from collections import defaultdict
-import math
+from math import isqrt
 from sys import stdin
 
 
@@ -9,10 +9,6 @@ def vec_add(a, b):
 
 def vec_sub(a, b):
     return a[0] - b[0], a[1] - b[1]
-
-
-def vec_neg(v):
-    return -v[0], -v[1]
 
 
 def parse_graph(lines):
@@ -31,38 +27,40 @@ def parse_graph(lines):
 
 
 def reconstruct_grid(graph):
-    n = math.isqrt(len(graph))
-    grid = [[0] * n for _ in range(n)]
-    placed = set()
-
+    n = isqrt(len(graph))
     corners = [node for node, nbrs in graph.items() if len(nbrs) == 2]
     start = corners[0]
     n1, n2 = list(graph[start])
 
-    grid[0][0] = start
-    grid[0][1] = n1
-    grid[1][0] = n2
-    placed.update([start, n1, n2])
+    grid = {
+        (0, 0): start,
+        (1, 0): n1,
+        (0, 1): n2,
+    }
 
-    for c in range(2, n):
-        candidates = [
-            x for x in graph[grid[0][c - 1]] if x not in placed and len(graph[x]) <= 3
-        ]
-        grid[0][c] = candidates[0]
-        placed.add(candidates[0])
+    placed = {start, n1, n2}
 
-    for r in range(2, n):
-        candidates = [
-            x for x in graph[grid[r - 1][0]] if x not in placed and len(graph[x]) <= 3
-        ]
-        grid[r][0] = candidates[0]
-        placed.add(candidates[0])
+    for step in [(1, 0), (0, 1)]:
+        pos = step
 
-    for r in range(1, n):
-        for c in range(1, n):
-            common = (graph[grid[r - 1][c]] & graph[grid[r][c - 1]]) - placed
+        for _ in range(2, n):
+            candidates = [
+                node for node in graph[grid[pos]]
+                if node not in placed and len(graph[node]) <= 3
+            ]
+
+            pos = vec_add(pos, step)
+            grid[pos] = candidates[0]
+            placed.add(candidates[0])
+
+    for y in range(1, n):
+        for x in range(1, n):
+            pos = x, y
+            top = grid[vec_sub(pos, (0, 1))]
+            left = grid[vec_sub(pos, (1, 0))]
+            common = (graph[top] & graph[left]) - placed
             node = next(iter(common))
-            grid[r][c] = node
+            grid[pos] = node
             placed.add(node)
 
     return grid
@@ -87,18 +85,12 @@ def get_orientations(coords):
 
 
 def find_center_light(grid):
-    n = len(grid)
-    return grid[n // 2][n // 2]
+    n = isqrt(len(grid))
+    return grid[n // 2, n // 2]
 
 
 def find_light_coordinates(grid, anchors, target_id):
-    n = len(grid)
-
-    base_coords = {
-        grid[r][c]: (c, r)
-        for r in range(n)
-        for c in range(n)
-    }
+    base_coords = {node: pos for pos, node in grid.items()}
 
     anchor_ids = list(anchors.keys())
     ref_id = anchor_ids[0]
