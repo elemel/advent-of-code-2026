@@ -1,44 +1,51 @@
-from sys import stdin
 from collections import Counter
+import sys
 
-waypoints = "roygbv"
-waypoints_2 = waypoints * 2
-
-program = stdin.read().strip()
+COLORS = "roygbv"
 
 
-def distance(a, b):
-    i = waypoints_2.find(a)
-    j = waypoints_2.find(b, i + 1)
-    return j - i
-    
+def get_distance(current_color: str, target_color: str) -> int:
+    diff = (COLORS.index(target_color) - COLORS.index(current_color)) % 6
+    return 6 if diff == 0 else diff
 
-d = 0
-a = "r"
 
-for b in program:
-    d += distance(a, b)
-    a = b
+def solve_part_1(program: str) -> int:
+    current_color = "r"
+    total_distance = 0
 
-print(d)
+    for target_color in program:
+        total_distance += get_distance(current_color, target_color)
+        current_color = target_color
 
-d = 0
-a = "r"
-ns = dict(Counter(program))
+    return total_distance
 
-while ns:
-    best_b = ""
 
-    for b in waypoints:
-        if b in ns and (not best_b or distance(a, b) > distance(a, best_b)):
-            best_b = b
+def solve_part_2(program: str) -> int:
+    counts = Counter(program)
+    current_color = "r"
+    total_distance = 0
 
-    d += distance(a, best_b)
-    ns[best_b] -= 1
+    def step_distance(target_color: str) -> int:
+        return get_distance(current_color, target_color)
 
-    if ns[best_b] == 0:
-        del ns[best_b]
+    for _ in range(len(program)):
+        available_colors = (
+            color for color, count in counts.items() if count > 0
+        )
+        best_target = max(available_colors, key=step_distance)
 
-    a = best_b
+        total_distance += get_distance(current_color, best_target)
+        current_color = best_target
+        counts[best_target] -= 1
 
-print(d)
+    return total_distance
+
+
+def main() -> None:
+    program = sys.stdin.read().strip()
+    print(solve_part_1(program))
+    print(solve_part_2(program))
+
+
+if __name__ == "__main__":
+    main()
