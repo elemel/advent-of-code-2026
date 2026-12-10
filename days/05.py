@@ -2,42 +2,21 @@ from collections import deque
 from sys import stdin
 
 
-def parse_button(token):
-    inner = token.strip('[]')
-
-    if inner == 'oct':
-        return ('oct', None, None)
-    elif inner == 'bksp':
-        return ('bksp', None, None)
-    elif '->' in inner:
-        a, b = inner.split('->')
-        return ('rep', a, b)
-    elif inner.startswith('*'):
-        return ('mul', int(inner[1:]), None)
-    elif inner.startswith('/'):
-        return ('div', int(inner[1:]), None)
-    else:
-        return ('app', inner, None)
-
-
 def apply_button(val, btn):
-    op, a, b = btn
-
-    if op == 'app':
-        return int(a) if val == 0 else int(str(val) + a)
-    elif op == 'mul':
-        return val * a
-    elif op == 'div':
-        return val // a
-    elif op == 'rep':
-        return int(str(val).replace(a, b))
-    elif op == 'oct':
+    if btn == 'oct':
         return int(oct(val)[2:])
-    elif op == 'bksp':
+    elif btn == 'bksp':
         s = str(val)
         return 0 if len(s) <= 1 else int(s[:-1])
-
-    return val
+    elif '->' in btn:
+        a, b = btn.split('->')
+        return int(str(val).replace(a, b))
+    elif btn.startswith('*'):
+        return val * int(btn[1:])
+    elif btn.startswith('/'):
+        return val // int(btn[1:])
+    else:
+        return int(btn) if val == 0 else int(str(val) + btn)
 
 
 def solve(buttons, max_steps=None, max_val=None):
@@ -64,7 +43,8 @@ def solve(buttons, max_steps=None, max_val=None):
 
 
 def main():
-    buttons = [parse_button(token) for token in stdin.read().split()]
+    buttons = [token.strip('[]') for token in stdin.read().split()]
+
     print(solve(buttons, max_steps=3))
     print(solve(buttons, max_val=9999))
 
