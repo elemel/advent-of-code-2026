@@ -128,6 +128,7 @@ def solve_part_2(instructions, target_acc):
             for interval in valid_intervals
             for res in step_back(interval, instruction)
         ]
+
         valid_intervals = merge_intervals(next_intervals)
 
     return sum(high - low + 1 for low, high in valid_intervals)
@@ -139,6 +140,7 @@ def main():
         for line in stdin
         if line.strip()
     ]
+
     print(solve_part_1(instructions, 2026))
     print(solve_part_2(instructions, 2026))
 
