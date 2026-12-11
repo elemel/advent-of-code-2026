@@ -4,23 +4,23 @@ from sys import stdin
 def parse_instruction(line):
     match line.split():
         case ["acc", "=", "acc", "+", offset, *cond]:
-            scale, offset = 1, int(offset)
+            transform = 1, int(offset)
         case ["acc", "=", offset, "-", "acc", *cond]:
-            scale, offset = -1, int(offset)
+            transform = -1, int(offset)
         case _:
             raise ValueError(f"Invalid instruction: {line}")
 
     match cond:
         case []:
-            low, high = None, None
+            domain = None, None
         case ["if", "acc", "<", bound]:
-            low, high = None, int(bound)
+            domain = None, int(bound)
         case ["if", "acc", ">", bound]:
-            low, high = int(bound) + 1, None
+            domain = int(bound) + 1, None
         case _:
             raise ValueError(f"Invalid condition: {line}")
 
-    return scale, offset, low, high
+    return transform, domain
 
 
 def intersect_low(low_a, low_b):
@@ -44,12 +44,16 @@ def intersect_high(high_a, high_b):
 
 
 def intersect(interval_a, interval_b):
-    # Half-open integer intervals [low, high); None means empty, (None, None) means (-inf, +inf).
+    # Half-open integer intervals [low, high).
+    # None means empty, and (None, None) means (-inf, +inf).
     if interval_a is None or interval_b is None:
         return None
 
-    low = intersect_low(interval_a[0], interval_b[0])
-    high = intersect_high(interval_a[1], interval_b[1])
+    low_a, high_a = interval_a
+    low_b, high_b = interval_b
+
+    low = intersect_low(low_a, low_b)
+    high = intersect_high(high_a, high_b)
 
     if low is not None and high is not None and low >= high:
         return None
@@ -71,18 +75,19 @@ def complement(domain):
             raise ValueError(f"Cannot complement a bounded interval: {domain}")
 
 
-def solve_part_1(instructions, initial_acc):
-    acc = initial_acc
-
-    for scale, offset, low, high in instructions:
-        if intersect((acc, acc + 1), (low, high)) is not None:
-            acc = scale * acc + offset
-
-    return acc
-
-
-def invert_op(interval, scale, offset):
+def transform_interval(interval, transform):
     low, high = interval
+    scale, offset = transform
+
+    if scale == 1:
+        return low + offset, high + offset
+    else:
+        return offset - high + 1, offset - low + 1
+
+
+def inverse_transform_interval(interval, transform):
+    low, high = interval
+    scale, offset = transform
 
     if scale == 1:
         return low - offset, high - offset
@@ -90,14 +95,23 @@ def invert_op(interval, scale, offset):
         return offset - high + 1, offset - low + 1
 
 
+def solve_part_1(instructions, initial_acc):
+    acc_interval = initial_acc, initial_acc + 1
+
+    for transform, domain in instructions:
+        if intersect(acc_interval, domain) is not None:
+            acc_interval = transform_interval(acc_interval, transform)
+
+    return acc_interval[0]
+
+
 def step_back(interval, instruction):
-    scale, offset, low, high = instruction
-    true_domain = (low, high)
-    pre_image = invert_op(interval, scale, offset)
+    transform, domain = instruction
+    pre_image = inverse_transform_interval(interval, transform)
 
     return [
-        intersect(pre_image, true_domain),
-        intersect(interval, complement(true_domain)),
+        intersect(pre_image, domain),
+        intersect(interval, complement(domain)),
     ]
 
 
