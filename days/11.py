@@ -57,6 +57,20 @@ def intersect(interval_a, interval_b):
     return low, high
 
 
+def complement(domain):
+    match domain:
+        case None:
+            return None, None
+        case (None, None):
+            return None
+        case (None, high):
+            return high + 1, None
+        case (low, None):
+            return None, low - 1
+        case _:
+            raise ValueError(f"Cannot complement a bounded interval: {domain}")
+
+
 def solve_part_1(instructions, initial_acc):
     acc = initial_acc
 
@@ -76,13 +90,13 @@ def invert_op(interval, scale, offset):
 
 def step_back(interval, instruction):
     scale, offset, low, high = instruction
+    true_domain = (low, high)
     pre_image = invert_op(interval, scale, offset)
 
-    if low is None and high is None:
-        return [pre_image]
-
-    false_domain = (high + 1, None) if low is None else (None, low - 1)
-    return [intersect(pre_image, (low, high)), intersect(interval, false_domain)]
+    return [
+        intersect(pre_image, true_domain),
+        intersect(interval, complement(true_domain)),
+    ]
 
 
 def merge_intervals(intervals):
@@ -114,7 +128,6 @@ def solve_part_2(instructions, target_acc):
             for interval in valid_intervals
             for res in step_back(interval, instruction)
         ]
-
         valid_intervals = merge_intervals(next_intervals)
 
     return sum(high - low + 1 for low, high in valid_intervals)
@@ -126,7 +139,6 @@ def main():
         for line in stdin
         if line.strip()
     ]
-
     print(solve_part_1(instructions, 2026))
     print(solve_part_2(instructions, 2026))
 
