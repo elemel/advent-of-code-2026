@@ -14,7 +14,7 @@ def parse_instruction(line):
         case []:
             low, high = None, None
         case ["if", "acc", "<", bound]:
-            low, high = None, int(bound) - 1
+            low, high = None, int(bound)
         case ["if", "acc", ">", bound]:
             low, high = int(bound) + 1, None
         case _:
@@ -44,14 +44,14 @@ def intersect_high(high_a, high_b):
 
 
 def intersect(interval_a, interval_b):
-    # Closed integer intervals (low, high); None means empty, (None, None) means (-inf, +inf).
+    # Half-open integer intervals [low, high); None means empty, (None, None) means (-inf, +inf).
     if interval_a is None or interval_b is None:
         return None
 
     low = intersect_low(interval_a[0], interval_b[0])
     high = intersect_high(interval_a[1], interval_b[1])
 
-    if low is not None and high is not None and low > high:
+    if low is not None and high is not None and low >= high:
         return None
 
     return low, high
@@ -64,9 +64,9 @@ def complement(domain):
         case (None, None):
             return None
         case (None, high):
-            return high + 1, None
+            return high, None
         case (low, None):
-            return None, low - 1
+            return None, low
         case _:
             raise ValueError(f"Cannot complement a bounded interval: {domain}")
 
@@ -75,17 +75,19 @@ def solve_part_1(instructions, initial_acc):
     acc = initial_acc
 
     for scale, offset, low, high in instructions:
-        if intersect((acc, acc), (low, high)) is not None:
+        if intersect((acc, acc + 1), (low, high)) is not None:
             acc = scale * acc + offset
 
     return acc
 
 
 def invert_op(interval, scale, offset):
-    low = (interval[0] - offset) * scale
-    high = (interval[1] - offset) * scale
+    low, high = interval
 
-    return (low, high) if scale == 1 else (high, low)
+    if scale == 1:
+        return low - offset, high - offset
+    else:
+        return offset - high + 1, offset - low + 1
 
 
 def step_back(interval, instruction):
@@ -111,7 +113,7 @@ def merge_intervals(intervals):
     for low, high in intervals[1:]:
         prev_low, prev_high = merged[-1]
 
-        if low <= prev_high + 1:
+        if low <= prev_high:
             merged[-1] = prev_low, max(prev_high, high)
         else:
             merged.append((low, high))
@@ -120,7 +122,7 @@ def merge_intervals(intervals):
 
 
 def solve_part_2(instructions, target_acc):
-    valid_intervals = [(target_acc, target_acc)]
+    valid_intervals = [(target_acc, target_acc + 1)]
 
     for instruction in reversed(instructions):
         next_intervals = [
@@ -131,7 +133,7 @@ def solve_part_2(instructions, target_acc):
 
         valid_intervals = merge_intervals(next_intervals)
 
-    return sum(high - low + 1 for low, high in valid_intervals)
+    return sum(high - low for low, high in valid_intervals)
 
 
 def main():
